@@ -58,6 +58,22 @@ textarea{width:100%;font:500 17px/1.35 var(--f);color:inherit;border:2px solid v
 label.sl{display:grid;grid-template-columns:78px 1fr 48px;align-items:center;gap:10px;min-height:44px;width:100%}
 input[type=range]{width:100%;accent-color:var(--blue);height:32px;margin:0}
 p{margin:0 0 10px;max-width:60ch}
+#done{display:none}
+@media (max-width:819px){
+ #list{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ #list button{flex:none}#list :focus-visible{outline-offset:-3px}
+ #list button:last-child{position:sticky;right:0;box-shadow:-8px 0 0 var(--panel)}
+ /* Набор текста: клавиатура занимает полэкрана, поэтому остаются поле и мем. Поле вверху: там его не закроет никакая клавиатура. */
+ .typing{height:var(--vh)}
+ .typing header,.typing nav,.typing #edit>:not(textarea),.typing #list button:last-child{display:none}
+ .typing #panel{order:-1;height:auto;overflow:visible;padding:10px 12px}
+ .typing [data-p=text]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+ .typing #list{margin:0}.typing #done{display:block;grid-area:1/2}
+ .typing #edit{grid-area:2/1/auto/-1}
+ .typing textarea{font-size:20px;margin:0;field-sizing:content;min-height:clamp(52px,calc(var(--vh)*.2),86px);max-height:max(52px,calc(var(--vh)*.32))}
+ .typing main{margin:12px;min-height:0}
+ .typing #msg{top:auto;bottom:12px}
+}
 #msg{border:1px solid var(--edge);position:fixed;left:12px;right:12px;top:calc(56px + env(safe-area-inset-top));margin:auto;width:fit-content;max-width:min(520px,calc(100% - 24px));background:#17181a;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:2}
 #msg button{color:#17181a;background:#fff;flex:none}
 #out{width:96px;height:96px;object-fit:contain;border:1px solid var(--line);background:var(--soft);-webkit-touch-callout:default}
@@ -92,7 +108,7 @@ p{margin:0 0 10px;max-width:60ch}
   <div class="row" id="list" role="group" aria-label="Надписи"></div>
   <div id="edit">
    <h2><label for="txt">Текст надписи</label></h2>
-   <textarea id="txt" rows="2" maxlength="500"></textarea>
+   <textarea id="txt" rows="3" maxlength="500" aria-label="Текст надписи"></textarea>
    <div class="row" id="styles" role="group" aria-label="Стиль"></div>
    <div class="row" id="colors" role="group" aria-label="Цвет"></div>
    <label class="sl">Размер<input id="size" type="range" min="24" max="260" step="1"><output></output></label>
@@ -100,6 +116,7 @@ p{margin:0 0 10px;max-width:60ch}
    <label class="sl">Наклон<input id="rot" type="range" min="-180" max="180" step="1"><output></output></label>
    <div class="row"><button id="caps" aria-pressed="false">Заглавные</button><button id="dup">Копия</button><button id="del">Удалить</button></div>
   </div>
+  <button id="done" class="main">Готово</button>
  </div>
  <div data-p="save" hidden>
   <div class="row" role="group" aria-label="Формат"><button data-f="jpeg" aria-pressed="true">JPEG</button><button data-f="png" aria-pressed="false">PNG</button><span id="fnote"></span></div>
@@ -172,9 +189,10 @@ const FONT = { meme: ['900', '"Sofia Sans Extra Condensed",Impact,sans-serif-con
 const imgs = new Map();            // id -> {el, blob|null}
 let latT = 0, st, sel = { t: null, slot: 0 }, hist = [], pos = -1, geo;
 const slot = src => ({ src, x: 0, y: 0, z: 1 });
+const SAMPLE = ['Обновил приложение', 'Теперь оно не зависает'];
 function initial() {
   const s = { v: 1, lay: 'classic', fmt: 'feed', slots: [slot('cat'), slot(null), slot(null), slot(null)], texts: [] };
-  s.texts = LAYS.classic[2](1, 1350).texts.map((t, i) => ({ ...t, k: i, id: uid(), auto: true, s: ['Обновил приложение', 'Теперь оно не зависает'][i] }));
+  s.texts = LAYS.classic[2](1, 1350).texts.map((t, i) => ({ ...t, k: i, id: uid(), auto: true, s: SAMPLE[i] }));
   return s;
 }
 function ratio() { const im = imgs.get(st.slots[0].src)?.el; return im ? clamp(dim(im)[1] / dim(im)[0], .3, 3) : 1; }
@@ -313,13 +331,14 @@ function draw() {
 }
 
 /* ---------- Пальцы и мышь ---------- */
-const pts = new Map(); let ges = null, snap = false, moved = false, wasSel = false;
+const pts = new Map(); let ges = null, snap = false, moved = false, wasSel = false, leave = false;
 const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * geo.H / r.height }; };
 const local = (t, p) => { const a = -t.rot * Math.PI / 180, x = p.x - t.x, y = p.y - t.y; return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) }; };
 function hitText(p) {
   const pad = 10 * W / cv.clientWidth;
   for (let i = st.texts.length; i--;) { const t = st.texts[i], b = box(t, shown(t)), q = local(t, p); if (Math.abs(q.x) < b.w / 2 + pad && Math.abs(q.y) < b.h / 2 + pad) return t; }
 }
+const onHandle = p => { const t = cur(); if (!t) return false; const b = box(t, shown(t)), q = local(t, p); return Math.hypot(q.x - b.w / 2, q.y - b.h / 2) < 24 * W / cv.clientWidth; };
 const hitSlot = p => geo.slots.findIndex(([x, y, w, h]) => p.x >= x && p.x < x + w && p.y >= y && p.y < y + h);
 function begin(handle) {
   const p = [...pts.values()], t = cur(), o = t || st.slots[sel.slot];
@@ -327,22 +346,25 @@ function begin(handle) {
 }
 cv.addEventListener('pointerdown', e => {
   if (e.button > 0 || pts.size > 1) return;
+  if (!pts.size) flush();      // набранный текст и сдвиг — разные шаги отмены
   try { cv.setPointerCapture(e.pointerId); } catch {}
-  const p = at(e); pts.set(e.pointerId, p);
-  if (pts.size > 1) { moved = true; begin(false); return; }
+  let p = at(e); pts.set(e.pointerId, p);
+  if (pts.size > 1) { leave = false; moved = true; begin(false); return; }
   moved = false;
   const t0 = cur(); let handle = false;
-  if (t0) { const b = box(t0, shown(t0)), q = local(t0, p); handle = Math.hypot(q.x - b.w / 2, q.y - b.h / 2) < 24 * W / cv.clientWidth; }
-  if (!handle) {
+  if (t0) handle = onHandle(p);
+  leave = typing() && !handle && !hitText(p);      // касание мимо надписи заканчивает набор, второй палец превращает его в щипок
+  if (!handle && !leave) {
     const t = hitText(p); wasSel = !!t && t.id === sel.t; sel.t = t?.id ?? null;
     if (!t) { const s = hitSlot(p); if (s >= 0) sel.slot = s; }
-    ui(); draw();
+    ui(); draw(); p = at(e); pts.set(e.pointerId, p);      // поле могло вырасти и сдвинуть холст
   }
   begin(handle);
 });
 cv.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId) || !ges) return;
   pts.set(e.pointerId, at(e));
+  if (leave) return;
   const p = [...pts.values()], a = ges.p, { o, t, target } = ges;
   if (!moved && Math.hypot(p[0].x - a[0].x, p[0].y - a[0].y) < 6 * W / cv.clientWidth) return;
   if (!moved) stale();
@@ -377,7 +399,8 @@ const drop = () => { if (pts.size) { pts.clear(); ges = null; snap = false; if (
 addEventListener('blur', drop); document.addEventListener('visibilitychange', drop);
 cv.addEventListener('click', () => {
   if (moved) return;
-  if (cur()) { tab('text'); if (wasSel) $('#txt').focus(); }
+  if (leave) { leave = false; stop(); return; }
+  if (cur()) { tab('text'); if (wasSel || matchMedia('(pointer:coarse)').matches) { txt.focus(); fresh(); } }   // на телефоне одно касание надписи сразу открывает клавиатуру
   else { tab('photo'); if (!st.slots[sel.slot].src) $('#fPhoto').click(); }
 });
 cv.addEventListener('wheel', e => { e.preventDefault(); scaleBy(e.deltaY < 0 ? 1.05 : .95); later(); }, { passive: false });
@@ -474,7 +497,23 @@ function remove() { flush(); const t = cur(); if (t?.k != null && st.keep) st.ke
 $('#dup').onclick = () => cur() && add(cur());
 $('#del').onclick = () => { remove(); say('Надпись удалена.', 'Вернуть', () => go(-1), true); };
 $('#caps').onclick = () => edit(t => t.up = !t.up);
-$('#txt').oninput = e => { const t = cur(); if (t) { t.s = e.target.value; draw(); later(); } };
+const txt = $('#txt'), pText = $('[data-p=text]'), vv = visualViewport, typing = () => document.body.classList.contains('typing'); let low = 0, wide = 0;
+const seen = () => vv.height * vv.scale, room = () => document.body.style.setProperty('--vh', seen() + 'px');      // высота без клавиатуры, на iPhone тоже
+const fresh = () => { if (cur() && cur().demo !== false && SAMPLE.includes(txt.value)) txt.select(); };      // пример заменяется первой же буквой
+const stop = () => { flush(); document.body.classList.remove('typing'); txt.blur(); ui(); draw(); };
+txt.onfocus = () => { low = seen(); wide = innerWidth; room(); document.body.classList.toggle('typing', matchMedia('(max-width:819px)').matches); ui(); fresh(); draw(); };
+pText.addEventListener('focusout', e => { if (typing() && !pText.contains(e.relatedTarget)) stop(); });
+pText.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing && typing()) stop(); });
+// Кнопка «Назад» убирает клавиатуру, но не фокус: заканчиваем набор, когда экран снова вырос. Поворот не считается.
+vv.addEventListener('resize', () => {
+  drop(); if (!typing()) return;
+  room(); if (innerWidth !== wide) { wide = innerWidth; low = seen(); }
+  low = Math.min(low, seen()); if (seen() > low + 120) stop();
+});
+$('#done').onclick = e => { stop(); if (!e.detail) $('#list [aria-pressed=true]')?.focus(); };
+// Касание мема, списка, «Готово» или подсказки не должно прятать клавиатуру раньше, чем сработает нажатие.
+for (const el of [cv, $('#list'), $('#done'), $('#msg')]) el.addEventListener('mousedown', e => { if (typing()) e.preventDefault(); });
+$('#txt').oninput = e => { const t = cur(); if (t) { t.s = e.target.value; t.demo = false; draw(); later(); } };
 for (const [id, key] of [['#size', 'size'], ['#wide', 'w'], ['#rot', 'rot']]) { $(id).oninput = e => { const t = cur(); if (t) { t[key] = +e.target.value; if (key === 'size') t.sized = true; draw(); later(); } }; $(id).onchange = commit; }
 $('#zoom').oninput = e => { st.slots[sel.slot].z = +e.target.value; draw(); later(); }; $('#zoom').onchange = commit;
 $('#undo').onclick = () => { flush(); go(-1); }; $('#redo').onclick = () => { flush(); go(1); };
@@ -493,9 +532,14 @@ function ui() {
   $('#fmtB').textContent = FMTS[st.fmt][0]; $('#fmtB').setAttribute('aria-label', 'Размер: ' + FMTS[st.fmt][0]);
   document.querySelectorAll('[data-c]').forEach(b => { press(b, !!st.slots[sel.slot].all === (b.dataset.c === '1')); b.disabled = !st.slots[sel.slot].src; });
   note(); $('#safeT').hidden = !SAFE[st.fmt];
-  const li = $('#list'); li.textContent = '';
-  st.texts.forEach(x => { const s = shown(x), b = btn(li, '', () => { flush(); sel.t = x.id; ui(); draw(); }); b.textContent = s.length > 14 ? s.slice(0, 13) + '…' : s; press(b, x === t); });
-  btn(li, 'Добавить', () => add());
+  const li = $('#list'), ids = st.texts.map(x => x.id).join(), key = sel.t + typing();      // кнопки не пересоздаём: иначе пропадут нажатие и фокус
+  if (li.dataset.ids !== ids) {
+    li.textContent = ''; li.dataset.ids = ids; li.dataset.on = '';
+    st.texts.forEach(({ id }) => btn(li, '', () => { flush(); sel.t = id; ui(); draw(); if (typing()) fresh(); }));
+    btn(li, 'Добавить', () => add());
+  }
+  st.texts.forEach((x, i) => { const s = shown(x), b = li.children[i]; b.textContent = s.length > 14 ? s.slice(0, 13) + '…' : s; press(b, x === t); });
+  if (t && li.dataset.on !== key) { li.dataset.on = key; li.scrollLeft = li.children[st.texts.indexOf(t)].offsetLeft - li.offsetLeft; }
   $('#edit').hidden = !t;
   if (t) {
     if ($('#txt').value !== t.s) $('#txt').value = t.s;
