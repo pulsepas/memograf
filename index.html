@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Мемограф</title>
+<meta name="claude:search" content="Редактор мемов на русском для телефона и компьютера. Человек ставит своё фото или готовую картинку, выбирает один из шести макетов (подпись, демотиватор, да и нет, было и стало, комикс), двигает текст пальцем и сохраняет PNG или JPEG. Размеры под ленту, сетку и сторис Instagram и Facebook. Нейтральный серый фон, панель с вкладками, светлая и тёмная тема. Meme generator, meme maker, демотиватор.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#e6e8eb" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#17181a" media="(prefers-color-scheme:dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Extra+Condensed:wght@900&family=Sofia+Sans:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--f:"Sofia Sans",system-ui,sans-serif;--bg:light-dark(#e6e8eb,#17181a);--panel:light-dark(#fff,#242629);--ink:light-dark(#17181a,#f2f3f4);--dim:light-dark(#565b63,#b3b8bf);--soft:light-dark(#eceef1,#373a3f);--line:light-dark(#d3d6db,#3f4247);--edge:light-dark(#80868f,#8b919a);--blue:light-dark(#0a55d6,#2f6be0);--sel:light-dark(#0a55d6,#8fb8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:500 16px/1.4 "Sofia Sans",system-ui,sans-serif;overflow:hidden;
+ display:grid;grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr);
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:4px;padding:6px 8px 6px 16px}
+h1{margin:0 auto 0 0;font:900 30px/1 "Sofia Sans Extra Condensed",Impact,sans-serif-condensed,sans-serif}
+button,.pick,select{font:700 16px/1.15 var(--f);color:inherit;min-height:44px;border:0;border-radius:10px;background:var(--soft);padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+header button{background:none;padding:8px;width:44px}
+header svg,nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;display:block;margin:auto}
+:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+main{position:relative;min-height:110px;margin:4px 12px 12px}
+canvas#c{position:absolute;inset:0;margin:auto;max-width:100%;max-height:100%;touch-action:none;box-shadow:0 0 0 1px var(--edge);background:#fff;cursor:grab;-webkit-user-select:none;user-select:none}
+#panel{background:var(--panel);padding:14px 16px;height:min(236px,44dvh);overflow-y:auto;overscroll-behavior:contain}
+nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-top:1px solid var(--line)}
+nav button{background:none;border-radius:0;padding:7px 2px;font-size:14px;color:var(--dim)}
+nav button[aria-selected=true]{color:var(--sel);box-shadow:inset 0 3px var(--sel)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.main{background:var(--blue);color:#fff;flex:1 1 150px}
+.pick{position:relative;display:grid;place-items:center;text-align:center;overflow:hidden}
+.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:60px}
+.pick:focus-within{outline:3px solid var(--sel);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.grid.six{grid-template-columns:repeat(3,minmax(0,1fr))}
+.grid button{padding:4px;font-size:14px;background:none;display:grid;gap:4px;justify-items:center;align-content:start}
+.grid img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}
+.grid svg{width:58px;height:58px;display:block}
+.on,[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--sel)}
+h2{font:700 16px/1.2 var(--f);margin:0 0 8px}
+#lays{margin-top:0}#fmts~h2{margin-top:18px}#safeT{margin:10px 0 0;color:var(--dim);font-size:15px}
+small{font:500 13px/1.2 var(--f);color:var(--dim)}
+.fm i{display:block;height:44px;max-width:64px;border:2px solid currentColor;border-radius:3px}
+.fm b{font-weight:700}
+.fm button{padding:10px 4px;gap:5px}
+#fmtB{width:auto;padding:8px 12px;background:var(--panel);font-size:15px;white-space:nowrap}
+output{font-variant-numeric:tabular-nums;color:var(--dim);text-align:right}
+textarea{width:100%;font:500 17px/1.35 var(--f);color:inherit;border:2px solid var(--edge);border-radius:10px;padding:10px 12px;resize:none;background:var(--panel);display:block;margin-bottom:12px}
+.sw{width:44px;padding:0;border:2px solid var(--edge)}
+.sw[aria-pressed=true]{outline:3px solid var(--sel);outline-offset:2px;box-shadow:none}
+label.sl{display:grid;grid-template-columns:78px 1fr 48px;align-items:center;gap:10px;min-height:44px;width:100%}
+input[type=range]{width:100%;accent-color:var(--blue);height:32px;margin:0}
+p{margin:0 0 10px;max-width:60ch}
+#msg{border:1px solid var(--edge);position:fixed;left:12px;right:12px;top:calc(56px + env(safe-area-inset-top));margin:auto;width:fit-content;max-width:min(520px,calc(100% - 24px));background:#17181a;color:#fff;border-radius:12px;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:2}
+#msg button{color:#17181a;background:#fff;flex:none}
+#out{width:96px;height:96px;object-fit:contain;border:1px solid var(--line);background:var(--soft);-webkit-touch-callout:default}
+@media(min-width:820px){
+ body{grid-template:auto auto minmax(0,1fr)/minmax(0,1fr) 380px}
+ header{grid-column:1/3}main{grid-row:2/4;margin:4px 24px 24px}
+ nav{grid-area:2/2;border:0;border-bottom:1px solid var(--line);border-radius:14px 0 0 0}#panel{grid-area:3/2;height:auto}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>Мемограф</h1>
+ <button id="fmtB"></button>
+ <button id="undo" aria-label="Отменить" disabled><svg viewBox="0 0 24 24"><path d="M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12h-3"/></svg></button>
+ <button id="redo" aria-label="Вернуть" disabled><svg viewBox="0 0 24 24"><path d="m15 5 5 5-5 5M20 10H10a6 6 0 0 0 0 12h3"/></svg></button>
+</header>
+<main><canvas id="c" width="1080" height="1080" tabindex="0" role="img" aria-label="Мем. Стрелки двигают выбранный текст, плюс и минус меняют размер, Delete удаляет."></canvas></main>
+<section id="panel" role="tabpanel" aria-label="Инструменты">
+ <div data-p="photo">
+  <div class="row" id="slots" role="group" aria-label="Место для фото" hidden></div>
+  <div class="row">
+   <label class="pick main">Выбрать фото<input id="fPhoto" type="file" accept="image/*"></label>
+   <label class="pick">Из файлов<input id="fFile" type="file"></label>
+  </div>
+  <div class="row" id="fits" role="group" aria-label="Как вписать фото"><button data-c="0">Заполнить кадр</button><button data-c="1">Фото целиком</button></div>
+  <label class="sl">Масштаб<input id="zoom" type="range" min="1" max="4" step="0.01" value="1"><output></output></label>
+  <div class="grid" id="pics" role="group" aria-label="Готовые картинки"></div>
+ </div>
+ <div data-p="layout" hidden><h2>Размер</h2><div class="grid six fm" id="fmts" role="group" aria-label="Размер"></div><p id="safeT" hidden>Держите текст между пунктирами: за ними его закроют кнопки приложения. В файл пунктир не попадёт.</p><h2>Макет</h2><div class="grid six" id="lays" role="group" aria-label="Макет"></div></div>
+ <div data-p="text" hidden>
+  <div class="row" id="list" role="group" aria-label="Надписи"></div>
+  <div id="edit">
+   <h2><label for="txt">Текст надписи</label></h2>
+   <textarea id="txt" rows="2" maxlength="500"></textarea>
+   <div class="row" id="styles" role="group" aria-label="Стиль"></div>
+   <div class="row" id="colors" role="group" aria-label="Цвет"></div>
+   <label class="sl">Размер<input id="size" type="range" min="24" max="260" step="1"><output></output></label>
+   <label class="sl">Ширина<input id="wide" type="range" min="160" max="1080" step="1"><output></output></label>
+   <label class="sl">Наклон<input id="rot" type="range" min="-180" max="180" step="1"><output></output></label>
+   <div class="row"><button id="caps" aria-pressed="false">Заглавные</button><button id="dup">Копия</button><button id="del">Удалить</button></div>
+  </div>
+ </div>
+ <div data-p="save" hidden>
+  <div class="row" role="group" aria-label="Формат"><button data-f="jpeg" aria-pressed="true">JPEG</button><button data-f="png" aria-pressed="false">PNG</button><span id="fnote"></span></div>
+  <div class="row"><button id="save" class="main">Сохранить картинку</button><button id="share" hidden>Поделиться</button><button id="copy" hidden>Копировать</button></div>
+  <div class="row" id="res" hidden><img id="out" alt="Готовый мем"><p style="flex:1 1 180px;margin:0">Если файл не сохранился, удерживайте эту картинку и выберите «Скачать изображение».</p></div>
+  <div id="inst" hidden><p id="instT"></p><button id="instB" hidden>Установить приложение</button></div>
+  <div class="row" style="margin-top:12px"><button id="fresh">Начать заново</button></div>
+ </div>
+</section>
+<nav role="tablist" aria-label="Разделы">
+ <button role="tab" data-t="photo" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m4 19 6-5 3 2 4-4 4 4"/></svg>Фото</button>
+ <button role="tab" data-t="layout" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M12 12h9"/></svg>Формат</button>
+ <button role="tab" data-t="text" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M5 8V5h14v3M12 5v14M9 19h6"/></svg>Текст</button>
+ <button role="tab" data-t="save" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M4 20h16"/></svg>Сохранить</button>
+</nav>
+<div id="msg" role="status" hidden><span></span><button hidden></button></div>
+<script>
+{
+'use strict';
+const $ = s => document.querySelector(s), W = 1080, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ---------- Сообщения. Ни одно не перекрывает экран целиком. ---------- */
+let msgT;
+let offer = false;                 // на экране кнопка «Вернуть» для последнего шага
+function say(text, btn, fn, brief) {
+  offer = !!brief;
+  const m = $('#msg'), b = m.lastElementChild;
+  m.firstElementChild.textContent = text; m.hidden = !text;
+  b.hidden = !btn; b.textContent = btn || ''; b.onclick = () => { m.hidden = true; fn?.(); };
+  clearTimeout(msgT); if (text && (!btn || brief)) msgT = setTimeout(() => m.hidden = true, 7000);
+}
+const stale = () => { if (offer) { offer = false; $('#msg').hidden = true; } };   // после следующей правки она вернула бы не то
+const crash = e => { console.error(e); say('Ошибка: ' + (e?.message || e), 'Сбросить черновик', reset); };
+addEventListener('error', e => e.error && crash(e.error));
+addEventListener('unhandledrejection', e => crash(e.reason));
+
+/* ---------- Готовые картинки ---------- */
+const svg = body => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1000 1000">${body}</svg>`);
+const PICS = {
+  cat: ['Кот', svg(`<path fill="#58b8b0" d="M0 0h1000v1000H0z"/><path fill="#3f9f98" d="M0 0h330L90 1000H0z"/><path fill="#5d5f70" d="M150 1000c0-230 130-330 350-330s350 100 350 330z"/><path fill="#fff" d="M390 1000c-10-150 30-240 110-240s120 90 110 240z"/><path fill="#777a8c" d="M205 160c0-34 30-44 54-22l150 120h182l150-120c24-22 54-12 54 22l12 300c4 200-120 330-307 330S189 660 193 460z"/><path fill="#5d5f70" d="M795 160l12 300c4 200-120 330-307 330 150-40 225-170 225-330V150l16-12c24-22 54-12 54 22z"/><path fill="#f3a4b2" d="M247 210l95 78-88 70zM753 210l-95 78 88 70z"/><path stroke="#45475a" stroke-width="22" stroke-linecap="round" d="M500 270v80M440 278l12 62M560 278l-12 62M215 520l70 14M218 590l66-6M785 520l-70 14M782 590l-66-6"/><ellipse cx="375" cy="470" rx="82" ry="66" fill="#f7e27a"/><ellipse cx="625" cy="470" rx="82" ry="66" fill="#f7e27a"/><ellipse cx="405" cy="482" rx="26" ry="42" fill="#17171f"/><ellipse cx="655" cy="482" rx="26" ry="42" fill="#17171f"/><path fill="#5d5f70" d="M285 470c0-100 180-100 180 0zM535 470c0-100 180-100 180 0z"/><ellipse cx="452" cy="632" rx="74" ry="58" fill="#fff"/><ellipse cx="548" cy="632" rx="74" ry="58" fill="#fff"/><path fill="#ef7f93" d="M462 570h76c10 0 12 10 5 18l-32 32c-7 7-15 7-22 0l-32-32c-7-8-5-18 5-18z"/><path fill="none" stroke="#45475a" stroke-width="13" stroke-linecap="round" d="M500 620v36M428 684c30-24 114-24 144 0"/><path stroke="#fff" stroke-width="7" stroke-linecap="round" d="M390 625l-190-28M390 650l-185 26M610 625l190-28M610 650l185 26"/>`)],
+  capy: ['Капибара', svg(`<path fill="#ffb867" d="M0 0h1000v1000H0z"/><circle cx="790" cy="240" r="130" fill="#ffe08f"/><path fill="#e8875a" d="M0 520c180-150 320-60 470-120s330-90 530 60v300H0z"/><path fill="#8a552f" d="M250 780c-20-220 60-330 250-330s300 120 300 330z"/><circle cx="352" cy="352" r="52" fill="#7a4928"/><circle cx="650" cy="352" r="52" fill="#7a4928"/><path fill="#b0743f" d="M300 480c0-130 70-190 200-190s200 60 200 190v190c0 90-80 130-200 130s-200-40-200-130z"/><path fill="#94602f" d="M700 480v190c0 90-80 130-200 130 90-20 130-70 130-150V480c0-90-30-150-90-187 105 8 160 67 160 187z"/><path fill="#7a4928" d="M392 560c0-50 40-70 108-70s108 20 108 70v90c0 50-40 76-108 76s-108-26-108-76z"/><path fill="none" stroke="#3a2010" stroke-width="16" stroke-linecap="round" d="M332 462c18 18 48 18 66 0M602 462c18 18 48 18 66 0M452 552l16 22M548 552l-16 22M440 664c34 22 86 22 120 0"/><circle cx="500" cy="225" r="88" fill="#ff8420"/><path fill="#e76a08" d="M588 225a88 88 0 0 1-130 77c80 0 110-90 62-163a88 88 0 0 1 68 86z"/><path fill="#3f8f3a" d="M500 142c10-60 70-76 110-60-14 46-60 70-110 60z"/><path fill="#3aa3c4" d="M0 730c90-34 160 24 250 0s160-24 250 0 160 24 250 0 160-24 250 0v270H0z"/><path fill="none" stroke="#a8e2f0" stroke-width="14" stroke-linecap="round" d="M90 840h180M380 800h250M720 860h170M280 920h240"/><path fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="18" stroke-linecap="round" d="M130 640c-40-50 40-80 0-140M870 650c-40-50 40-80 0-140"/>`)],
+  gull: ['Чайка', svg(`<path fill="#4aa9ee" d="M0 0h1000v1000H0z"/><path fill="#8accf7" d="M0 760h1000v240H0z"/><path fill="#fff" fill-opacity=".85" d="M40 250c0-50 70-60 90-20 20-60 120-50 120 20 60 0 60 60 0 60H60c-40 0-50-50-20-60z"/><path fill="#c3ccd6" d="M1000 690C900 640 850 620 800 600v400h200z"/><path fill="#fff" d="M430 1000c30-120 30-200 0-330-60-260 60-450 260-450 190 0 280 150 270 330-10 170 20 280 40 450z"/><path fill="#d8e0e8" d="M960 550c-10 170 20 280 40 450H760c100-120 120-300 100-470-12-130-60-240-130-308 160 14 238 158 230 328z"/><path fill="#9c1f2e" d="M150 470l330-90 60 150-40 160-290 60z"/><path fill="#f07482" d="M230 640c60-70 170-90 270-60l-10 100-250 50z"/><path fill="#ffb91c" d="M60 420c80-110 270-160 430-120l50 230C380 440 230 440 110 500c-50 24-86-32-50-80z"/><path fill="#f39a00" d="M540 530L490 760c-90 60-220 70-300 30-36-20-20-70 20-74 120-12 230-60 330-186z"/><path stroke="#c97a00" stroke-width="12" stroke-linecap="round" d="M330 350l60-14"/><circle cx="650" cy="430" r="66" fill="#ffe36b"/><circle cx="636" cy="436" r="30" fill="#141414"/><path stroke="#2b3440" stroke-width="28" stroke-linecap="round" d="M560 330l170 66"/>`)],
+  dump: ['Пельмень', svg(`<path fill="#d43b46" d="M0 0h1000v1000H0z"/><path stroke="#e8717a" stroke-width="60" d="M0 160h1000M0 480h1000M0 800h1000M180 0v1000M500 0v1000M820 0v1000" stroke-opacity=".5"/><ellipse cx="500" cy="650" rx="450" ry="280" fill="#b9cfe3"/><ellipse cx="500" cy="625" rx="450" ry="280" fill="#fff"/><ellipse cx="500" cy="640" rx="350" ry="205" fill="#e3edf5"/><path fill="#d6b283" d="M190 640c20 110 160 160 310 160s290-50 310-160z"/><path fill="#f6dfb4" d="M160 600c-20-40 20-70 50-60-10-60 30-90 70-70 0-60 50-90 90-60 20-50 80-60 110-20 40-40 100-30 110 20 50-20 100 10 90 70 50-10 80 30 70 70 40 0 70 40 40 80 20 90-90 150-290 150S140 700 160 600z"/><path fill="#e8c78f" d="M790 630c20 90-90 150-290 150-140 0-240-28-290-76 90 40 180 46 280 40 170-10 270-50 300-114z"/><path fill="none" stroke="#d2a767" stroke-width="12" stroke-linecap="round" d="M210 545l50 50M285 475l30 60M375 415l16 66M480 392v68M590 412l-16 66M680 480l-34 56M750 552l-52 40"/><ellipse cx="410" cy="610" rx="26" ry="34" fill="#3a2010"/><ellipse cx="590" cy="610" rx="26" ry="34" fill="#3a2010"/><circle cx="419" cy="598" r="9" fill="#fff"/><circle cx="599" cy="598" r="9" fill="#fff"/><path fill="none" stroke="#3a2010" stroke-width="15" stroke-linecap="round" d="M450 705c26-34 74-34 100 0M360 552l60-22M640 552l-60-22"/><path fill="#6cc3f0" d="M620 660c26 34 26 60 0 60s-26-26 0-60z"/><path fill="none" stroke="#3f9a3c" stroke-width="10" stroke-linecap="round" d="M240 800l50-34m-26 18l-6-34m24 14l30 14M700 830l56-26m-28 14l-2-34m18 22l26 18"/>`)]
+};
+
+/* ---------- Макеты: [название, значок, функция(r) -> геометрия] ---------- */
+// mh — высота, в которую надпись макета ужимается сама, пока человек не тронул размер.
+const T = (x, y, w, size, style, color, hint, mh) => ({ x, y, w, size, style, color, hint, mh, up: style === 'meme', rot: 0, s: '' });
+// Размер: [название, где нужен, высота при ширине 1080]. null — высота по фото.
+const FMTS = {
+  feed: ['Лента 4:5', 'Instagram, Facebook', 1350], square: ['Квадрат 1:1', 'подходит везде', 1080], story: ['Сторис 9:16', 'Instagram, Facebook', 1920],
+  grid: ['Сетка 3:4', 'профиль Instagram', 1440], wide: ['Широкий', 'ссылка в Facebook', 566], free: ['По фото', 'Telegram, чаты', null]
+};
+const SAFE = { story: [250, 340] };      // в сторис края закрывают имя автора и поле ответа
+const TINT = 'fill="#8fa3bf"', INK = 'stroke="#17181a"';
+const LAYS = {
+  classic: ['На фото', `<path d="M4 4h50v50H4z" ${TINT}/><path d="M12 13h34M16 45h26" ${INK} stroke-width="6"/>`, (r, F) => { const H = F || W * r; return { H, bg: '#000', slots: [[0, 0, W, H]], texts: [T(540, 100, 1000, 120, 'meme', '#ffffff', 'Текст сверху', H * .4), T(540, H - 100, 1000, 120, 'meme', '#ffffff', 'Текст снизу', H * .4)] }; }],
+  caption: ['Подпись', `<path d="M4 20h50v34H4z" ${TINT}/><path d="M8 11h42" ${INK} stroke-width="6"/>`, (r, F) => { const b = F ? Math.min(230, F * .28) : 230, top = F === 1920 ? 250 : 0, H = F || b + W * r; return { H, bg: '#ffffff', slots: [[0, top + b, W, H - top - b]], texts: [T(540, top + b / 2, 1000, 72, 'plain', '#111111', 'Подпись над фото', b - 15)] }; }],
+  demot: ['Демотиватор', `<path d="M4 4h50v50H4z" fill="#111"/><path d="M12 10h34v24H12z" ${TINT}/><path d="M14 43h30M20 49h18" stroke="#fff" stroke-width="3"/>`, (r, F) => { const top = F === 1920 ? 250 : F ? Math.min(80, F * .06) : 80, b = F ? Math.min(290, F * .36) : 290, end = F === 1920 ? 340 : 0, h = F ? F - top - b - end : 900 * r, k = b / 290, y = top + h; return { H: y + b + end, bg: '#000000', frame: 1, slots: [[90, top, 900, h]], texts: [T(540, y + 110 * k, 1000, 96 * k, 'serif', '#ffffff', 'Заголовок', 125 * k), T(540, y + 210 * k, 960, 46 * k, 'serif', '#ffffff', 'Пояснение', 115 * k)] }; }],
+  yesno: ['Нет и да', `<path d="M4 4h24v24H4zM4 30h24v24H4z" ${TINT}/><path d="M33 16h18M33 42h18" ${INK} stroke-width="6"/>`, (r, F) => { const H = F || W, h = H / 2 - 4; return { H, bg: '#ffffff', line: 1, slots: [[0, 0, 536, h], [0, h + 8, 536, h]], texts: [T(810, h / 2, 480, 78, 'plain', '#111111', 'Так нет', h * .92), T(810, h * 1.5 + 8, 480, 78, 'plain', '#111111', 'Вот так да', h * .92)] }; }],
+  before: ['Было и стало', `<path d="M4 16h24v38H4zM30 16h24v38H30z" ${TINT}/><path d="M8 9h16M34 9h16" ${INK} stroke-width="5"/>`, (r, F) => { const H = F || 920, top = F === 1920 ? 250 : 0, b = Math.min(140, H * .2), y = top + b; return { H, bg: '#ffffff', slots: [[0, y, 536, H - y], [544, y, 536, H - y]], texts: [T(268, top + b / 2, 500, 84, 'plain', '#111111', 'Было', b - 10), T(812, top + b / 2, 500, 84, 'plain', '#111111', 'Стало', b - 10)] }; }],
+  comic: ['Комикс', `<path d="M4 4h24v24H4zM30 4h24v24H30zM4 30h24v24H4zM30 30h24v24H30z" ${TINT}/>`, (r, F) => { const H = F || W, h = H / 2 - 4, d = h * .12; return { H, bg: '#ffffff', slots: [[0, 0, 536, h], [544, 0, 536, h], [0, h + 8, 536, h], [544, h + 8, 536, h]], texts: [[268, h - d], [812, h - d], [268, H - d], [812, H - d]].map(([x, y], i) => T(x, y, 500, 60, 'meme', '#ffffff', 'Кадр ' + (i + 1), h * .45)) }; }]
+};
+const STYLES = { meme: 'Мем', plain: 'Простой', plate: 'Плашка', serif: 'С засечками' };
+const COLORS = { '#ffffff': 'Белый', '#111111': 'Чёрный', '#ffd800': 'Жёлтый', '#ff3b30': 'Красный', '#0a7cff': 'Синий', '#22b04c': 'Зелёный', '#ff5fa8': 'Розовый' };
+const FONT = { meme: ['900', '"Sofia Sans Extra Condensed",Impact,sans-serif-condensed,"Arial Narrow",sans-serif'], plain: ['700', '"Sofia Sans",Roboto,Arial,sans-serif'], plate: ['700', '"Sofia Sans",Roboto,Arial,sans-serif'], serif: ['400', '"Times New Roman","Noto Serif",serif'] };
+
+/* ---------- Состояние ---------- */
+const imgs = new Map();            // id -> {el, blob|null}
+let latT = 0, st, sel = { t: null, slot: 0 }, hist = [], pos = -1, geo;
+const slot = src => ({ src, x: 0, y: 0, z: 1 });
+function initial() {
+  const s = { v: 1, lay: 'classic', fmt: 'feed', slots: [slot('cat'), slot(null), slot(null), slot(null)], texts: [] };
+  s.texts = LAYS.classic[2](1, 1350).texts.map((t, i) => ({ ...t, k: i, id: uid(), auto: true, s: ['Обновил приложение', 'Теперь оно не зависает'][i] }));
+  return s;
+}
+function ratio() { const im = imgs.get(st.slots[0].src)?.el; return im ? clamp(dim(im)[1] / dim(im)[0], .3, 3) : 1; }
+const dim = im => [im.naturalWidth || im.width, im.naturalHeight || im.height];
+// Пересчитывает геометрию; надписи, которые человек не двигал, остаются на местах макета.
+function relayout() {
+  const old = geo?.H; geo = LAYS[st.lay][2](ratio(), FMTS[st.fmt][2]); geo.H = Math.round(geo.H);
+  st.texts.forEach(t => {
+    const d = geo.texts[t.k];
+    if (t.auto && d) { t.x = d.x; t.y = d.y; } else if (old && old !== geo.H) {
+      const b = box(t, shown(t)), a = t.rot * Math.PI / 180, h = (b.w * Math.abs(Math.sin(a)) + b.h * Math.abs(Math.cos(a))) / 2, whole = t.y >= h && t.y + h <= old;
+      t.y = t.y * geo.H / old; if (whole) t.y = h * 2 > geo.H ? geo.H / 2 : clamp(t.y, h, geo.H - h);   // была видна целиком — останется
+    }
+    t.x = clamp(t.x, 0, W); t.y = clamp(t.y, 0, geo.H);
+  });
+  sel.slot = Math.min(sel.slot, geo.slots.length - 1);
+}
+function setLayout(name) {
+  const d = LAYS[name][2](ratio(), FMTS[st.fmt][2]).texts, keep = [...(st.keep || [])];   // слова, которым в этом макете нет места
+  st.texts.forEach(t => { if (t.k != null) keep[t.k] = t.s; });
+  st.keep = Array.from(keep, x => x || ''); st.lay = name;
+  st.texts = d.map((t, i) => ({ ...t, k: i, auto: true, id: uid(), s: keep[i] || '' })).concat(st.texts.filter(t => t.k == null));
+  sel.t = null; relayout(); commit();
+}
+function commit() {
+  stale();
+  clearTimeout(latT); latT = 0; st.texts.forEach(fit);
+  const j = JSON.stringify(st);
+  if (hist[pos] !== j) { hist = hist.slice(Math.max(0, pos - 60), pos + 1); hist.push(j); pos = hist.length - 1; saveSoon();
+    const all = hist.join(''); for (const id of imgs.keys()) if (id[0] === 'u' && !all.includes(id)) imgs.delete(id);   // память телефона
+  }
+  ui(); draw();
+}
+function go(d) {
+  stale();
+  if (!hist[pos + d]) return;
+  moveOn();
+  pos += d; st = JSON.parse(hist[pos]); geo = null; relayout();
+  if (!cur()) sel.t = null;
+  saveSoon(); ui(); draw();
+}
+const cur = () => st.texts.find(t => t.id === sel.t);
+
+/* ---------- Рисование: одна функция для экрана и файла ---------- */
+const cv = $('#c'), cx = cv.getContext('2d'), meas = document.createElement('canvas').getContext('2d');
+const shown = t => t.s.trim() ? t.s : (geo.texts[t.k]?.hint || 'Текст');
+const gap = t => (t.style === 'meme' ? t.size * .1 : 0) + 'px';   // обводка съедает пробелы
+function box(t, str) {
+  const [wt, fam] = FONT[t.style], lh = t.size * (t.style === 'meme' ? .98 : 1.14), lines = [];
+  meas.font = `${wt} ${t.size}px ${fam}`; meas.wordSpacing = gap(t);
+  const w = s => meas.measureText(s).width;
+  for (const para of (t.up ? str.toLocaleUpperCase('ru') : str).split('\n')) {
+    let line = '';
+    for (let word of para.split(/\s+/)) {
+      if (line && w(line + ' ' + word) > t.w) { lines.push(line); line = ''; }
+      while (w(word) > t.w && word.length > 1) {          // слово длиннее строки
+        const ch = Array.from(word); let lo = 1, hi = ch.length - 1;
+        while (lo < hi) { const m = lo + hi + 1 >> 1; w(ch.slice(0, m).join('')) > t.w ? hi = m - 1 : lo = m; }
+        if (ch.length < 2) break;
+        lines.push(ch.slice(0, lo).join('')); word = ch.slice(lo).join('');
+      }
+      line = line ? line + ' ' + word : word;
+    }
+    lines.push(line);
+  }
+  const pad = t.style === 'plate' ? t.size * .28 : t.size * .1;
+  return { lines, lh, font: meas.font, w: Math.max(...lines.map(w), t.size) + pad * 2, h: lines.length * lh + pad * 2 };
+}
+function fit(t) {
+  const d = geo.texts[t.k]; if (!d || !t.auto) return;
+  if (!t.sized) { t.size = d.size; while (t.size > 28 && box(t, shown(t)).h > d.mh) t.size -= 3; }
+  const [a, b] = SAFE[st.fmt] || [0, 0], h = box(t, shown(t)).h / 2 + 14; t.y = clamp(d.y, a + h, Math.max(a + h, geo.H - b - h));
+}
+const light = c => { const n = parseInt(c.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 140; };
+function paint(g, forFile) {
+  st.texts.forEach(fit);
+  g.fillStyle = geo.bg; g.fillRect(0, 0, W, geo.H);
+  geo.slots.forEach(([x, y, w, h], i) => {
+    const s = st.slots[i], im = imgs.get(s.src)?.el;
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    if (im) {
+      const [iw, ih] = dim(im), k = Math[s.all ? 'min' : 'max'](w / iw, h / ih) * s.z, dw = iw * k, dh = ih * k, mx = Math.abs(dw - w) / 2, my = Math.abs(dh - h) / 2;
+      s.x = clamp(s.x, -mx, mx); s.y = clamp(s.y, -my, my);
+      g.imageSmoothingQuality = 'high';
+      if (dw < w - 1 || dh < h - 1) {                    // поля вокруг целого фото: оно же, размытое
+        const f = Math.max(w / iw, h / ih); tiny.width = tiny.height = 12; const q = tiny.getContext('2d', { willReadFrequently: true }); q.imageSmoothingQuality = 'high'; q.drawImage(im, 0, 0, 12, 12);
+        // у прозрачной картинки размытие проступило бы сквозь неё: остаётся фон макета
+        if (q.getImageData(0, 0, 12, 12).data.every((v, i) => i % 4 < 3 || v === 255)) { g.drawImage(tiny, 0.5, 0.5, 11, 11, x + (w - iw * f) / 2, y + (h - ih * f) / 2, iw * f, ih * f); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x, y, w, h); }
+      }
+      g.drawImage(im, x + (w - dw) / 2 + s.x, y + (h - dh) / 2 + s.y, dw, dh);
+    } else {
+      g.fillStyle = '#e1e4e8'; g.fillRect(x, y, w, h);
+      if (!forFile) { g.fillStyle = '#17181a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 44px "Sofia Sans",sans-serif'; g.fillText('Добавить фото', x + w / 2, y + h / 2); }
+    }
+    g.restore();
+    if (geo.frame) { g.strokeStyle = '#fff'; g.lineWidth = 4; g.strokeRect(x - 10, y - 10, w + 20, h + 20); }
+  });
+  if (geo.line) { g.fillStyle = '#111'; g.fillRect(536, 0, 8, geo.H); g.fillRect(0, geo.H / 2 - 4, W, 8); }
+  st.texts.forEach(t => {
+    const empty = !t.s.trim(); if (empty && forFile) return;
+    const b = box(t, shown(t));
+    g.save(); g.translate(t.x, t.y); g.rotate(t.rot * Math.PI / 180); if (empty) g.globalAlpha = .5;
+    g.font = b.font; g.wordSpacing = gap(t); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    if (t.style === 'plate') { g.fillStyle = t.color; g.beginPath(); g.roundRect ? g.roundRect(-b.w / 2, -b.h / 2, b.w, b.h, t.size * .2) : g.rect(-b.w / 2, -b.h / 2, b.w, b.h); g.fill(); }
+    b.lines.forEach((l, n) => {
+      const y = (n - (b.lines.length - 1) / 2) * b.lh + t.size * .05;
+      if (t.style === 'meme') { g.strokeStyle = light(t.color) ? '#000' : '#fff'; g.lineWidth = t.size * .14; g.strokeText(l, 0, y); }
+      g.fillStyle = t.style === 'plate' ? (light(t.color) ? '#111' : '#fff') : t.color; g.fillText(l, 0, y);
+    });
+    g.restore();
+  });
+}
+let queued = false;
+const tiny = document.createElement('canvas');
+function draw() {
+  if (queued) return; queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    if (cv.height !== geo.H) cv.height = geo.H;
+    cx.setTransform(1, 0, 0, 1, 0, 0); paint(cx, page === 'save');
+    const t = cur(), k = W / (cv.clientWidth || W);
+    if (page === 'save') return;
+    const safe = SAFE[st.fmt];
+    if (safe) { cx.save(); cx.strokeStyle = '#fff'; cx.shadowColor = '#000'; cx.shadowBlur = 4 * k; cx.lineWidth = 1.5 * k; cx.setLineDash([3 * k, 6 * k]); cx.beginPath(); for (const y of [safe[0], geo.H - safe[1]]) { cx.moveTo(0, y); cx.lineTo(W, y); } cx.stroke(); cx.restore(); }
+    if (t) {
+      const b = box(t, shown(t));
+      cx.save(); cx.translate(t.x, t.y); cx.rotate(t.rot * Math.PI / 180);
+      cx.lineWidth = 2.5 * k; cx.strokeStyle = '#0a55d6'; cx.setLineDash([8 * k, 5 * k]); cx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
+      cx.setLineDash([]); cx.beginPath(); cx.arc(b.w / 2, b.h / 2, 11 * k, 0, 7); cx.fillStyle = '#0a55d6'; cx.fill(); cx.strokeStyle = '#fff'; cx.stroke();
+      cx.restore();
+      if (snap) { cx.fillStyle = '#0a55d6'; cx.fillRect(W / 2 - k, 0, 2 * k, geo.H); }
+    } else if (geo.slots.length > 1) {
+      const [x, y, w, h] = geo.slots[sel.slot]; cx.strokeStyle = '#0a55d6'; cx.lineWidth = 4 * k; cx.strokeRect(x + 2 * k, y + 2 * k, w - 4 * k, h - 4 * k);
+    }
+  });
+}
+
+/* ---------- Пальцы и мышь ---------- */
+const pts = new Map(); let ges = null, snap = false, moved = false, wasSel = false;
+const at = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * geo.H / r.height }; };
+const local = (t, p) => { const a = -t.rot * Math.PI / 180, x = p.x - t.x, y = p.y - t.y; return { x: x * Math.cos(a) - y * Math.sin(a), y: x * Math.sin(a) + y * Math.cos(a) }; };
+function hitText(p) {
+  const pad = 10 * W / cv.clientWidth;
+  for (let i = st.texts.length; i--;) { const t = st.texts[i], b = box(t, shown(t)), q = local(t, p); if (Math.abs(q.x) < b.w / 2 + pad && Math.abs(q.y) < b.h / 2 + pad) return t; }
+}
+const hitSlot = p => geo.slots.findIndex(([x, y, w, h]) => p.x >= x && p.x < x + w && p.y >= y && p.y < y + h);
+function begin(handle) {
+  const p = [...pts.values()], t = cur(), o = t || st.slots[sel.slot];
+  ges = { t, target: o, handle, p: p.map(q => ({ ...q })), o: { ...o } };
+}
+cv.addEventListener('pointerdown', e => {
+  if (e.button > 0 || pts.size > 1) return;
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+  const p = at(e); pts.set(e.pointerId, p);
+  if (pts.size > 1) { moved = true; begin(false); return; }
+  moved = false;
+  const t0 = cur(); let handle = false;
+  if (t0) { const b = box(t0, shown(t0)), q = local(t0, p); handle = Math.hypot(q.x - b.w / 2, q.y - b.h / 2) < 24 * W / cv.clientWidth; }
+  if (!handle) {
+    const t = hitText(p); wasSel = !!t && t.id === sel.t; sel.t = t?.id ?? null;
+    if (!t) { const s = hitSlot(p); if (s >= 0) sel.slot = s; }
+    ui(); draw();
+  }
+  begin(handle);
+});
+cv.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId) || !ges) return;
+  pts.set(e.pointerId, at(e));
+  const p = [...pts.values()], a = ges.p, { o, t, target } = ges;
+  if (!moved && Math.hypot(p[0].x - a[0].x, p[0].y - a[0].y) < 6 * W / cv.clientWidth) return;
+  if (!moved) stale();
+  moved = true; snap = false;
+  let k = 1, dr = 0, dx, dy;
+  if (p.length > 1 && a.length > 1) {
+    const d0 = Math.hypot(a[1].x - a[0].x, a[1].y - a[0].y) || 1;
+    k = Math.hypot(p[1].x - p[0].x, p[1].y - p[0].y) / d0;
+    dr = Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x) - Math.atan2(a[1].y - a[0].y, a[1].x - a[0].x);
+    dx = (p[0].x + p[1].x - a[0].x - a[1].x) / 2; dy = (p[0].y + p[1].y - a[0].y - a[1].y) / 2;
+  } else if (ges.handle && t) {
+    k = Math.hypot(p[0].x - o.x, p[0].y - o.y) / (Math.hypot(a[0].x - o.x, a[0].y - o.y) || 1);
+    dr = Math.atan2(p[0].y - o.y, p[0].x - o.x) - Math.atan2(a[0].y - o.y, a[0].x - o.x); dx = dy = 0;
+  } else { dx = p[0].x - a[0].x; dy = p[0].y - a[0].y; }
+  if (t) {
+    t.auto = false; t.x = clamp(o.x + dx, 0, W); t.y = clamp(o.y + dy, 0, geo.H);
+    if (Math.abs(t.x - W / 2) < 14 && (dx || dy)) { t.x = W / 2; snap = true; }
+    const size = clamp(o.size * k, 24, 260); t.w = clamp(o.w * size / o.size, 160, W); t.size = size;
+    let r = o.rot + dr * 180 / Math.PI; r = ((r + 540) % 360 + 360) % 360 - 180; t.rot = Math.abs(r) < 4 ? 0 : r;
+  } else { target.z = clamp(o.z * k, 1, 4); target.x = o.x * target.z / o.z + dx; target.y = o.y * target.z / o.z + dy; }
+  draw();
+});
+// Любой исход касания, включая отмену системой, обязан освободить жест.
+function end(e) {
+  if (!pts.delete(e.pointerId)) return;
+  if (pts.size) { begin(false); return; }
+  ges = null; snap = false;
+  if (moved) commit(); else draw();
+}
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(n, end);
+const drop = () => { if (pts.size) { pts.clear(); ges = null; snap = false; if (moved) commit(); } };
+addEventListener('blur', drop); document.addEventListener('visibilitychange', drop);
+cv.addEventListener('click', () => {
+  if (moved) return;
+  if (cur()) { tab('text'); if (wasSel) $('#txt').focus(); }
+  else { tab('photo'); if (!st.slots[sel.slot].src) $('#fPhoto').click(); }
+});
+cv.addEventListener('wheel', e => { e.preventDefault(); scaleBy(e.deltaY < 0 ? 1.05 : .95); later(); }, { passive: false });
+function scaleBy(k) { const t = cur(), s = st.slots[sel.slot]; if (t) { t.size = clamp(t.size * k, 24, 260); t.sized = true; } else s.z = clamp(s.z * k, 1, 4); ui(); draw(); }
+cv.addEventListener('keydown', e => {
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], n = e.shiftKey ? 40 : 10, t = cur(), o = t || st.slots[sel.slot];
+  if (d) { o.x += d[0] * n; o.y += d[1] * n; if (t) { t.auto = false; t.x = clamp(t.x, 0, W); t.y = clamp(t.y, 0, geo.H); } draw(); }
+  else if (e.key === '+' || e.key === '=') scaleBy(1.05); else if (e.key === '-') scaleBy(.95);
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && t) { remove(); e.preventDefault(); return; }
+  else return;
+  e.preventDefault(); later();
+});
+const later = () => { stale(); clearTimeout(latT); latT = setTimeout(commit, 400); };   // правки подряд = один шаг отмены
+const flush = () => { if (latT) commit(); };
+
+/* ---------- Фото ---------- */
+const limit = (p, ms, text) => { let t; return Promise.race([p, new Promise((_, no) => t = setTimeout(() => no(new Error(text)), ms))]).finally(() => clearTimeout(t)); };
+function load(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('формат не читается')); i.src = src; }); }
+async function decode(blob) {
+  const url = URL.createObjectURL(blob);
+  try { return await load(url); }
+  catch (e) { if (self.createImageBitmap) return createImageBitmap(blob); throw e; }
+  finally { setTimeout(() => URL.revokeObjectURL(url), 5000); }
+}
+const toBlob = (c, type, q) => new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error('не хватило памяти')), type, q));
+async function importFile(f) {
+  let buf;
+  // Копия в памяти: ссылка на файл из галереи или облака на Android быстро перестаёт работать.
+  try { buf = await limit(f.arrayBuffer(), 30000, 'файл не скачался за 30 секунд'); }
+  catch (e) { throw new Error(`Не удалось прочитать файл (${e.message}). Если фото в облаке, сначала скачайте его на телефон.`); }
+  if (!buf.byteLength) throw new Error('Файл пустой. Выберите другое фото.');
+  let im;
+  try { im = await limit(decode(new Blob([buf], { type: f.type })), 30000, 'слишком долго'); }
+  catch (e) { throw new Error(/hei[cf]/i.test(f.type + f.name) ? 'Браузер не открывает HEIC. Сохраните фото как JPEG или сделайте его снимок экрана.' : `Это фото не открылось (${e.message}). Выберите JPEG, PNG или WebP.`); }
+  const [w, h] = dim(im), k = Math.min(1, 2048 / Math.max(w, h)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); im.close?.();
+  return { el: c, blob: await toBlob(c, (f.type ? /jpe?g|hei[cf]/i.test(f.type) : /\.(jpe?g|hei[cf])$/i.test(f.name)) ? 'image/jpeg' : 'image/png', .92) };   // PNG хранит прозрачность
+}
+let busy = false, meme = 0, job = 0;
+const moveOn = () => { meme++; busy = false; };      // другой мем или шаг истории: старая загрузка фото больше не нужна и новой не мешает
+async function addFiles(files, from) {
+  files = [...files]; if (from) from.value = '';    // сразу: иначе Android не отдаст тот же файл второй раз
+  if (!files.length) return;
+  if (busy) return say('Предыдущее фото ещё открывается. Выберите это через секунду.');
+  busy = true; say('Открываю фото…', null);
+  let n = sel.slot, bad = ''; const got = [], lay = st.lay, my = meme, no = ++job;
+  try {
+    for (const f of files.slice(0, geo.slots.length)) if (my === meme) try { got.push(await importFile(f)); } catch (e) { console.error(e); bad = e.message; }
+  } finally { if (my === meme) busy = false; }
+  if (my !== meme && no !== job) return;             // человек уже выбрал другие фото
+  if (my !== meme || lay !== st.lay && files.length > 1) return say('Пока фото открывались, мем сменился. Выберите их ещё раз.');
+  say(bad && files.length > 1 ? 'Открылись не все фото. ' + bad : bad);
+  if (!got.length) return;
+  flush();
+  for (const im of got.slice(0, geo.slots.length)) { const id = 'u' + uid(); imgs.set(id, im); n %= geo.slots.length; st.slots[n] = { ...slot(id), all: st.slots[n].all }; n++; }
+  const empty = st.slots.findIndex((s, i) => i < geo.slots.length && !s.src); if (empty >= 0) sel.slot = empty;
+  sel.t = null; relayout(); commit();
+}
+for (const i of ['#fPhoto', '#fFile']) $(i).addEventListener('change', e => addFiles(e.target.files, e.target));
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer?.files.length) addFiles(e.dataTransfer.files); });
+addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); addFiles(f); } });
+
+/* ---------- Панели ---------- */
+let page = 'photo';
+function tab(name) {
+  page = name;
+  document.querySelectorAll('[data-p]').forEach(p => p.hidden = p.dataset.p !== name);
+  document.querySelectorAll('[data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === name));
+  $('#panel').scrollTop = 0;
+  if (name === 'text' && !cur()) sel.t = st.texts[0]?.id ?? null;
+  ui(); draw();
+}
+document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => tab(b.dataset.t));
+const btn = (host, html, fn, label) => { const b = document.createElement('button'); b.innerHTML = html; b.onclick = fn; if (label) b.setAttribute('aria-label', label); host.append(b); return b; };
+const press = (b, on) => b.setAttribute('aria-pressed', !!on);
+const picB = {}, layB = {}, fmtB = {}, styB = {}, colB = {};
+for (const k in PICS) picB[k] = btn($('#pics'), `<img alt="" src="${PICS[k][1]}">${PICS[k][0]}`, () => { st.slots[sel.slot] = slot(k); sel.t = null; relayout(); commit(); });
+for (const k in LAYS) layB[k] = btn($('#lays'), `<svg viewBox="0 0 58 58" fill="none"><path d="M2 2h54v54H2z" fill="#fff" stroke="#80868f" stroke-width="2"/>${LAYS[k][1]}</svg>${LAYS[k][0]}`, () => { flush(); if (k !== st.lay) setLayout(k); });
+for (const k in FMTS) { const [n, where, h] = FMTS[k]; fmtB[k] = btn($('#fmts'), `<i style="aspect-ratio:1080/${h || 900};${h ? '' : 'border-style:dashed'}${k === 'wide' ? ';height:32px;margin:6px 0' : ''}"></i><b>${n}</b><small>${where}</small>`, () => { flush(); st.fmt = k; relayout(); commit(); }); }
+$('#fmtB').onclick = () => tab('layout');
+document.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { flush(); const s = st.slots[sel.slot]; s.all = b.dataset.c === '1'; s.x = s.y = 0; s.z = 1; commit(); });
+for (const k in STYLES) styB[k] = btn($('#styles'), STYLES[k], () => edit(t => { t.style = k; if (k === 'meme') t.up = true; }));
+for (const k in COLORS) { colB[k] = btn($('#colors'), '', () => edit(t => t.color = k), COLORS[k]); colB[k].className = 'sw'; colB[k].style.background = k; }
+function edit(fn) { const t = cur(); if (t) { fn(t); commit(); } }
+function add(from) {
+  flush();
+  const t = { ...(from || T(540, geo.H / 2, 800, 100, 'meme', '#ffffff')), id: uid(), k: null, auto: false };
+  if (from) { t.x = clamp(t.x + 40, 0, W); t.y = clamp(t.y + 60, 0, geo.H); }
+  st.texts.push(t); sel.t = t.id; commit(); if (!from) $('#txt').focus();
+}
+function remove() { flush(); const t = cur(); if (t?.k != null && st.keep) st.keep[t.k] = ''; st.texts = st.texts.filter(t => t.id !== sel.t); sel.t = null; if (page === 'text') sel.t = st.texts[0]?.id ?? null; commit(); }
+$('#dup').onclick = () => cur() && add(cur());
+$('#del').onclick = () => { remove(); say('Надпись удалена.', 'Вернуть', () => go(-1), true); };
+$('#caps').onclick = () => edit(t => t.up = !t.up);
+$('#txt').oninput = e => { const t = cur(); if (t) { t.s = e.target.value; draw(); later(); } };
+for (const [id, key] of [['#size', 'size'], ['#wide', 'w'], ['#rot', 'rot']]) { $(id).oninput = e => { const t = cur(); if (t) { t[key] = +e.target.value; if (key === 'size') t.sized = true; draw(); later(); } }; $(id).onchange = commit; }
+$('#zoom').oninput = e => { st.slots[sel.slot].z = +e.target.value; draw(); later(); }; $('#zoom').onchange = commit;
+$('#undo').onclick = () => { flush(); go(-1); }; $('#redo').onclick = () => { flush(); go(1); };
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); flush(); go(e.shiftKey ? 1 : -1); } });
+$('#fresh').onclick = () => { flush(); moveOn(); st = initial(); sel = { t: null, slot: 0 }; geo = null; relayout(); commit(); tab('photo'); say('Начат новый мем.', 'Вернуть прежний', () => go(-1), true); };
+function ui() {
+  const t = cur(), n = geo.slots.length;
+  $('#undo').disabled = pos < 1; $('#redo').disabled = pos >= hist.length - 1;
+  for (const i of ['#fPhoto']) $(i).multiple = n > 1;
+  const sl = $('#slots'); sl.hidden = n < 2; sl.textContent = '';
+  if (n > 1) for (let i = 0; i < n; i++) press(btn(sl, 'Место ' + (i + 1), () => { sel.slot = i; sel.t = null; ui(); draw(); }), i === sel.slot);
+  $('#zoom').value = st.slots[sel.slot].z; $('#zoom').disabled = !st.slots[sel.slot].src;
+  for (const k in picB) press(picB[k], st.slots[sel.slot].src === k);
+  for (const k in layB) press(layB[k], st.lay === k);
+  for (const k in fmtB) press(fmtB[k], st.fmt === k);
+  $('#fmtB').textContent = FMTS[st.fmt][0]; $('#fmtB').setAttribute('aria-label', 'Размер: ' + FMTS[st.fmt][0]);
+  document.querySelectorAll('[data-c]').forEach(b => { press(b, !!st.slots[sel.slot].all === (b.dataset.c === '1')); b.disabled = !st.slots[sel.slot].src; });
+  note(); $('#safeT').hidden = !SAFE[st.fmt];
+  const li = $('#list'); li.textContent = '';
+  st.texts.forEach(x => { const s = shown(x), b = btn(li, '', () => { flush(); sel.t = x.id; ui(); draw(); }); b.textContent = s.length > 14 ? s.slice(0, 13) + '…' : s; press(b, x === t); });
+  btn(li, 'Добавить', () => add());
+  $('#edit').hidden = !t;
+  if (t) {
+    if ($('#txt').value !== t.s) $('#txt').value = t.s;
+    $('#size').value = t.size; $('#wide').value = t.w; $('#rot').value = t.rot; press($('#caps'), t.up);
+    for (const k in styB) press(styB[k], t.style === k);
+    for (const k in colB) press(colB[k], t.color === k);
+  }
+  vals();
+}
+const UNIT = { zoom: v => Math.round(v * 100) + '%', size: v => Math.round(v), wide: v => Math.round(v / 10.8) + '%', rot: v => Math.round(v) + '°' };
+function vals() { for (const k in UNIT) $('#' + k).nextElementSibling.textContent = UNIT[k](+$('#' + k).value); }
+for (const k in UNIT) $('#' + k).addEventListener('input', vals);
+
+/* ---------- Файл ---------- */
+let fmt = 'jpeg', dl = null, outUrl;
+const outK = () => FMTS[st.fmt][2] ? 1 : 1.5;      // для площадок ровно 1080 пикселей, иначе они пережмут сами
+function note() { $('#fnote').textContent = `${W * outK()}×${Math.round(geo.H * outK())}, ${fmt === 'png' ? 'без потерь' : 'меньше весит'}`; }
+document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { fmt = b.dataset.f; document.querySelectorAll('[data-f]').forEach(x => press(x, x === b)); note(); });
+async function render(type) {
+  flush(); const k = outK(), c = document.createElement('canvas'); c.width = W * k; c.height = Math.round(geo.H * k);
+  const g = c.getContext('2d'); g.scale(k, k); paint(g, true);
+  const b = await toBlob(c, 'image/' + type, .92); c.width = c.height = 0; return b;
+}
+const name = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `mem-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.${fmt === 'png' ? 'png' : 'jpg'}`; };
+async function act(b, fn) { if (b.disabled) return; b.disabled = true; try { await fn(); } catch (e) { if (e?.name !== 'AbortError') { console.error(e); say('Не получилось: ' + (e?.message || e)); } } finally { b.disabled = false; } }
+$('#save').onclick = e => act(e.currentTarget, async () => {
+  const file = name(), b = await render(fmt), old = outUrl; outUrl = URL.createObjectURL(b); $('#out').src = outUrl; $('#res').hidden = false; if (old) URL.revokeObjectURL(old);
+  if (framed && !dl) await limit(host, 3000, '').catch(() => {});
+  if (dl) await limit(dl.save({ filename: file, data: b }), 60000, 'сохранение не подтверждено. Удерживайте картинку внизу, чтобы скачать её');
+  else if (framed) return say('Удерживайте маленькую картинку внизу и выберите «Скачать изображение».');
+  else { const a = document.createElement('a'); a.href = outUrl; a.download = file; document.body.append(a); a.click(); a.remove(); }
+  say(`Файл ${file} передан в загрузки.`);
+});
+$('#share').onclick = e => act(e.currentTarget, async () => { const file = name(), b = await render(fmt); await navigator.share({ files: [new File([b], file, { type: b.type })] }); });
+$('#copy').onclick = e => act(e.currentTarget, async () => { await navigator.clipboard.write([new ClipboardItem({ 'image/png': render('png') })]); say('Мем скопирован.'); });
+const framed = self !== top;
+try { $('#share').hidden = framed || !navigator.canShare?.({ files: [new File(['x'], 'x.png', { type: 'image/png' })] }); } catch {}
+$('#copy').hidden = !(self.ClipboardItem && navigator.clipboard?.write);
+const host = Promise.resolve(self.claude?.use?.('downloads')).then(d => dl = d, () => {});
+
+/* ---------- Установка ---------- */
+let ask = null;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (!framed && !standalone) {
+  $('#inst').hidden = false;
+  $('#instT').textContent = /; wv\)|Telegram|FBAN|Instagram/.test(navigator.userAgent) ? 'Чтобы установить приложение, откройте эту страницу в Chrome.' : 'Чтобы открывать Мемограф с главного экрана без интернета: меню браузера, «Добавить на главный экран», «Установить».';
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('#instB').hidden = false; });
+$('#instB').onclick = async () => { const a = ask; ask = null; $('#instB').hidden = true; if (a) await a.prompt(); };
+addEventListener('appinstalled', () => { $('#inst').hidden = true; });
+try { if (!framed) navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).catch(e => console.warn('Офлайн недоступен', e)); } catch {}
+
+/* ---------- Черновик: одна запись, поэтому картинки и текст не расходятся ---------- */
+const db = () => new Promise((ok, no) => { const r = indexedDB.open('memograf', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); r.onblocked = () => no(new Error('занято')); });
+async function kv(mode, fn) { const d = await db(); try { return await new Promise((ok, no) => { const x = d.transaction('kv', mode), r = fn(x.objectStore('kv')); x.oncomplete = () => ok(r.result); x.onerror = x.onabort = () => no(x.error); }); } finally { d.close(); } }
+let savT = 0, noStore = false, ready = false;   // до чтения старого черновика ничего не пишем поверх него
+function saveNow() {
+  clearTimeout(savT); if (!ready) return; savT = 0;
+  const json = hist[pos], blobs = {}; for (const s of JSON.parse(json).slots) { const b = imgs.get(s.src)?.blob; if (b) blobs[s.src] = b; }
+  kv('readwrite', s => s.put({ st: json, blobs }, 'draft')).catch(e => { console.warn(e); if (!noStore && !framed) { noStore = true; say('Черновик не сохраняется: в браузере нет места или включён режим инкогнито.'); } });
+}
+function saveSoon() { clearTimeout(savT); savT = setTimeout(saveNow, 500); }
+document.addEventListener('visibilitychange', () => { if (document.hidden && st) { flush(); if (savT) saveNow(); } });   // без правок ничего не пишем
+async function reset() { try { await limit(kv('readwrite', s => s.delete('draft')), 3000, ''); } catch {} location.reload(); }
+function valid(s) { if (s && !FMTS[s.fmt]) s.fmt = 'free'; return s?.v === 1 && LAYS[s.lay] && s.slots?.length === 4 && Array.isArray(s.texts) && s.texts.every(t => typeof t.s === 'string' && FONT[t.style] && COLORS[t.color] && [t.x, t.y, t.w, t.size, t.rot].every(Number.isFinite)); }
+const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
+
+(async () => {
+  st = initial(); geo = LAYS.classic[2](1, 1350); hist = [JSON.stringify(st)]; pos = 0; ui();   // кнопки живы до любой загрузки
+  await Promise.all(Object.entries(PICS).map(async ([k, p]) => imgs.set(k, { el: await load(p[1]), blob: null })));
+  draw();
+  // Если прошлый запуск не дошёл до конца, черновик не открываем: иначе приложение зависало бы каждый раз.
+  const tries = +ls.get('memograf-boot') || 0; ls.set('memograf-boot', tries + 1);
+  try {
+    const d = await limit(kv('readonly', s => s.get('draft')), 4000, 'долго');
+    if (d && tries < 2) {
+      const s = JSON.parse(d.st);
+      if (valid(s)) {
+        const back = new Map();      // отдельно: правка во время открытия чистит imgs от фото, которых нет в истории
+        for (const [id, b] of Object.entries(d.blobs)) try { back.set(id, { el: await limit(decode(b), 10000, 'долго'), blob: b }); } catch (e) { console.warn(e); say('Одно фото из черновика не открылось. Выберите его заново.'); }
+        s.slots.forEach(x => { if (!PICS[x.src] && !back.has(x.src)) x.src = null; });
+        while (pts.size) await new Promise(ok => setTimeout(ok, 100));
+        flush(); back.forEach((v, id) => imgs.set(id, v));
+        if (pos > 0) { hist.unshift(JSON.stringify(s)); pos++; }   // человек уже начал новый мем: черновик доступен через «Отменить»
+        else { st = s; geo = null; relayout(); hist[0] = JSON.stringify(st); sel = { t: null, slot: 0 }; if (page === 'text') sel.t = st.texts[0]?.id ?? null; }
+      }
+    } else if (d && tries >= 2) say('Прошлый черновик не открылся. Он сохранён, пока вы не начнёте править этот мем.', 'Повторить', () => { ls.set('memograf-boot', null); location.reload(); });
+  } catch (e) { console.warn('Черновик не открыт', e); say('Прошлый черновик не открылся. Он сохранён, пока вы не начнёте править этот мем.', 'Повторить', () => location.reload()); }
+  ready = true; if (pos > 0) saveSoon();
+  ui(); draw(); requestAnimationFrame(() => setTimeout(() => ls.set('memograf-boot', null)));
+  // Шрифты приходят позже; без сети остаются системные.
+  document.fonts?.addEventListener?.('loadingdone', draw);
+  for (const f of ['900 40px "Sofia Sans Extra Condensed"', '700 40px "Sofia Sans"']) document.fonts?.load(f, 'Мем').catch(() => {});
+})().catch(crash);
+addEventListener('resize', () => geo && draw());
+}
+</script>
+</body>
+</html>
