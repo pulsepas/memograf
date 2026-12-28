@@ -35,6 +35,7 @@ nav button{background:none;border-radius:0;padding:7px 2px;font-size:14px;color:
 nav button[aria-selected=true]{color:var(--sel);box-shadow:inset 0 3px var(--sel)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .main{background:var(--blue);color:#fff;flex:1 1 150px}
+[data-p=photo] .main{flex-basis:120px}#paste{flex:1 0 auto}
 .pick{position:relative;display:grid;place-items:center;text-align:center;overflow:hidden}
 .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:60px}
 .pick:focus-within{outline:3px solid var(--sel);outline-offset:2px}
@@ -98,6 +99,7 @@ p{margin:0 0 10px;max-width:60ch}
   <div class="row">
    <label class="pick main">Выбрать фото<input id="fPhoto" type="file" accept="image/*"></label>
    <label class="pick">Из файлов<input id="fFile" type="file"></label>
+   <button id="paste" aria-label="Вставить картинку из буфера" hidden>Вставить</button>
   </div>
   <div class="row" id="fits" role="group" aria-label="Как вписать фото"><button data-c="0">Заполнить кадр</button><button data-c="1">Фото целиком</button></div>
   <label class="sl">Масштаб<input id="zoom" type="range" min="1" max="4" step="0.01" value="1"><output></output></label>
@@ -464,6 +466,21 @@ for (const i of ['#fPhoto', '#fFile']) $(i).addEventListener('change', e => addF
 addEventListener('dragover', e => e.preventDefault());
 addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer?.files.length) addFiles(e.dataTransfer.files); });
 addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].filter(x => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); addFiles(f); } });
+// На телефоне нет Ctrl+V: читаем буфер по кнопке, браузер сам спросит разрешение.
+$('#paste').onclick = e => act(e.currentTarget, async () => {
+  const got = [];
+  try {
+    for (const it of await navigator.clipboard.read()) {
+      const type = it.types.find(t => t === 'image/png') || it.types.find(t => t.startsWith('image/'));
+      if (type) got.push(await it.getType(type));
+    }
+  } catch (err) {
+    if (err?.name === 'NotAllowedError') return say('Нет доступа к буферу. Разрешите его в настройках сайта или выберите фото из файлов.');
+    if (err?.name !== 'DataError' && err?.name !== 'NotFoundError') throw err;      // эти два значат, что буфер пуст
+  }
+  if (!got.length) return say('В буфере нет картинки. Скопируйте её и нажмите «Вставить» ещё раз.');
+  await addFiles(got);
+});
 
 /* ---------- Панели ---------- */
 let page = 'photo';
@@ -578,6 +595,7 @@ $('#copy').onclick = e => act(e.currentTarget, async () => { await navigator.cli
 const framed = self !== top;
 try { $('#share').hidden = framed || !navigator.canShare?.({ files: [new File(['x'], 'x.png', { type: 'image/png' })] }); } catch {}
 $('#copy').hidden = !(self.ClipboardItem && navigator.clipboard?.write);
+$('#paste').hidden = framed || !navigator.clipboard?.read;      // внутри чужой страницы чтение буфера закрыто
 const host = Promise.resolve(self.claude?.use?.('downloads')).then(d => dl = d, () => {});
 
 /* ---------- Установка ---------- */
